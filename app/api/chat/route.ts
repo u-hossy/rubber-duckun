@@ -83,19 +83,14 @@ ${answer}
 
 【これまでに提供されたヒント】
 ${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}`;
-    const systemMessage = {
-      role: "system" as const,
-      content: `今までの会話の流れを汲んで、ユーザーの質問に応答してください。
-問題の正解とヒントの情報を参考にしながら、ユーザーが理解を深められるようサポートしてください。
-
-${contextInfo}`,
-    };
-
-    const messagesWithContext = [systemMessage, ...messages];
 
     const conversationResult = await generateText({
       model: google("gemini-3-flash-preview"),
-      prompt: await convertToModelMessages(messagesWithContext),
+      system: `今までの会話の流れを汲んで、ユーザーの質問に応答してください。
+問題の正解とヒントの情報を参考にしながら、ユーザーが理解を深められるようサポートしてください。
+
+${contextInfo}`,
+      messages: messages,
       providerOptions: {
         google: {
           thinkingConfig: {
