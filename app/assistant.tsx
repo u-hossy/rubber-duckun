@@ -26,6 +26,11 @@ export const Assistant = () => {
   const runtime = useChatRuntime({
     transport: new AssistantChatTransport({
       api: "/api/chat",
+      body: {
+        answer: undefined,
+        hints: undefined,
+        requestType: "initialRequest",
+      },
     }),
   });
 

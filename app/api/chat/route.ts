@@ -1,4 +1,5 @@
 // TODO: 条件分岐まわりを後でリファクタリングする
+// TODO: AI SDK Warning (google.generative-ai / gemini-3-flash-preview): The feature "specificationVersion" is used in a compatibility mode. Using v2 specification compatibility mode. Some features may not be available.
 
 import { google, GoogleGenerativeAIProviderOptions } from "@ai-sdk/google";
 import { convertToModelMessages, generateText } from "ai";
@@ -12,7 +13,11 @@ export async function POST(req: Request): Promise<Response> {
 
   // 初回リクエスト: 問題に対する正解と最初のヒントを生成
   if (requestType === "initialRequest") {
-    const question = messages[messages.length - 1].content;
+    const lastMessage = messages[messages.length - 1];
+    const question = lastMessage.parts
+      ?.filter((part: any) => part.type === "text")
+      .map((part: any) => part.text)
+      .join(" ");
 
     if (question) {
       const answerResult = await generateText({
@@ -39,7 +44,11 @@ export async function POST(req: Request): Promise<Response> {
 
   // 次のヒント生成リクエスト
   if (requestType === "generateNextHint" && hints && answer) {
-    const question = messages[0].content;
+    const firstMessage = messages[0];
+    const question = firstMessage.parts
+      ?.filter((part: any) => part.type === "text")
+      .map((part: any) => part.text)
+      .join(" ");
 
     const nextHintResult = await generateText({
       model: google("gemini-3-flash-preview"),
