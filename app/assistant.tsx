@@ -1,10 +1,6 @@
 "use client";
 
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
-import {
-  useChatRuntime,
-  AssistantChatTransport,
-} from "@assistant-ui/react-ai-sdk";
+import { AssistantRuntimeProvider, useLocalRuntime, type ChatModelAdapter } from "@assistant-ui/react";
 import { Thread } from "@/components/assistant-ui/thread";
 import {
   SidebarInset,
@@ -21,18 +17,59 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { useRef } from "react";
 
 export const Assistant = () => {
-  const runtime = useChatRuntime({
-    transport: new AssistantChatTransport({
-      api: "/api/chat",
-      body: {
-        answer: undefined,
-        hints: undefined,
-        requestType: "initialRequest",
-      },
-    }),
-  });
+  // answer、hints、requestTypeを管理（useRefでレンダリングを回避）
+  const answerRef = useRef<string | undefined>(undefined);
+  const hintsRef = useRef<string[] | undefined>(undefined);
+  const requestTypeRef = useRef<string>("initialRequest");
+
+  const adapter: ChatModelAdapter = {
+    async run({ messages, abortSignal }) {
+      console.log(messages);
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages,
+          answer: answerRef.current,
+          hints: hintsRef.current,
+          requestType: requestTypeRef.current,
+        }),
+        signal: abortSignal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+
+      // レスポンスからanswer、hintsを保存
+      if (data.answer) {
+        answerRef.current = data.answer;
+      }
+      if (data.hints) {
+        hintsRef.current = data.hints;
+      }
+
+      // 次回以降のリクエストタイプを設定
+      requestTypeRef.current = "default";
+
+      // messageをテキストコンテンツとして返す
+      return {
+        content: [
+          {
+            type: "text",
+            text: data.message,
+          },
+        ],
+      };
+    },
+  };
+
+  const runtime = useLocalRuntime(adapter);
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

@@ -14,7 +14,7 @@ export async function POST(req: Request): Promise<Response> {
   // 初回リクエスト: 問題に対する正解と最初のヒントを生成
   if (requestType === "initialRequest") {
     const lastMessage = messages[messages.length - 1];
-    const question = lastMessage.parts
+    const question = lastMessage.content
       ?.filter((part: any) => part.type === "text")
       .map((part: any) => part.text)
       .join(" ");
