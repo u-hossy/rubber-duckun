@@ -20,10 +20,9 @@ import {
 import { useRef } from "react";
 
 export const Assistant = () => {
-  // answer、hints、requestTypeを管理（useRefでレンダリングを回避）
+  // answer、hintsを管理（useRefでレンダリングを回避）
   const answerRef = useRef<string | undefined>(undefined);
   const hintsRef = useRef<string[] | undefined>(undefined);
-  const requestTypeRef = useRef<string>("initialRequest");
 
   const adapter: ChatModelAdapter = {
     async run({ messages, abortSignal }) {
@@ -35,7 +34,6 @@ export const Assistant = () => {
           messages,
           answer: answerRef.current,
           hints: hintsRef.current,
-          requestType: requestTypeRef.current,
         }),
         signal: abortSignal,
       });
@@ -53,9 +51,6 @@ export const Assistant = () => {
       if (data.hints) {
         hintsRef.current = data.hints;
       }
-
-      // 次回以降のリクエストタイプを設定
-      requestTypeRef.current = "default";
 
       // messageをテキストコンテンツとして返す
       return {

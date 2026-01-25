@@ -1,65 +1,98 @@
-// TODO: 条件分岐まわりを後でリファクタリングする
 // TODO: AI SDK Warning (google.generative-ai / gemini-3-flash-preview): The feature "specificationVersion" is used in a compatibility mode. Using v2 specification compatibility mode. Some features may not be available.
 
 import { google, GoogleGenerativeAIProviderOptions } from "@ai-sdk/google";
-import { convertToModelMessages, generateText } from "ai";
+import { generateText } from "ai";
 
 export const maxDuration = 30;
 
-export async function POST(req: Request): Promise<Response> {
-  const { messages, answer, hints, requestType } = await req.json();
+// 型定義
+type ChatRequestBody = {
+  messages: any[];
+  answer?: string;
+  hints?: string[];
+};
 
-  console.log(messages, answer, hints, requestType);
+type ChatResponse = {
+  message: string;
+  answer: string;
+  hints: string[];
+};
+
+// 特殊コマンド定数
+const COMMAND_SHOW_ANSWER = "正解を表示";
+const COMMAND_GENERATE_HINT = "次のヒントを生成";
+
+// ヘルパー関数: メッセージからテキスト部分を抽出
+function extractTextFromMessage(message: any): string {
+  return (
+    message.content
+      ?.filter((part: any) => part.type === "text")
+      .map((part: any) => part.text)
+      .join(" ") || ""
+  );
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const { messages, answer, hints }: ChatRequestBody = await req.json();
+
+  console.log(messages, answer, hints);
 
   // 初回リクエスト: 問題に対する正解と最初のヒントを生成
-  if (requestType === "initialRequest") {
+  const isInitialRequest = !answer && !hints;
+  if (isInitialRequest) {
     const lastMessage = messages[messages.length - 1];
-    const question = lastMessage.content
-      ?.filter((part: any) => part.type === "text")
-      .map((part: any) => part.text)
-      .join(" ");
+    const question = extractTextFromMessage(lastMessage);
 
-    if (question) {
-      const answerResult = await generateText({
-        model: google("gemini-3-flash-preview"),
-        prompt: `次のユーザーから提示された問題に対する正解を理由付きで生成してください。\n\n問題: ${question}`,
-      });
-
-      const generatedAnswer = answerResult.text;
-
-      const hintResult = await generateText({
-        model: google("gemini-3-flash-preview"),
-        prompt: `次のユーザーから提示された問題と正解に対して、答えに近づくための最初のヒントを生成してください。直接答えを言わず、考え方のヒントを提供してください。\n\n問題: ${question}\n正解: ${generatedAnswer}`,
-      });
-
-      const firstHint = hintResult.text;
-
-      return Response.json({
-        message: firstHint,
-        answer: generatedAnswer,
-        hints: [firstHint],
-      });
+    if (!question) {
+      return Response.json(
+        { error: "Bad Request: Question text is required." },
+        { status: 400 },
+      );
     }
+
+    const answerResult = await generateText({
+      model: google("gemini-3-flash-preview"),
+      prompt: `あなたはパーソナルコーチとして次のユーザーから提示された問題に対する正解を理由付きで生成してください。\n\n問題: ${question}\n 正解: `,
+    });
+
+    const generatedAnswer = answerResult.text;
+
+    const hintResult = await generateText({
+      model: google("gemini-3-flash-preview"),
+      prompt: `あなたはパーソナルコーチとして次のユーザーから提示された問題と正解に対して、答えに近づくための最初のヒントを生成してください。直接答えを言わず、考え方のヒントを提供してください。\n\n問題: ${question}\n正解: ${generatedAnswer}\nヒント: `,
+    });
+
+    const firstHint = hintResult.text;
+
+    return Response.json({
+      message: firstHint,
+      answer: generatedAnswer,
+      hints: [firstHint],
+    });
   }
 
+  // 以降は answer と hints が存在する前提
+  if (!answer || !hints) {
+    return Response.json(
+      {
+        error:
+          "Bad Request: Invalid request. Answer and hints are required for subsequent requests.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageText = extractTextFromMessage(lastMessage);
+
   // 次のヒント生成リクエスト
-  if (requestType === "generateNextHint" && hints && answer) {
+  if (lastMessageText === COMMAND_GENERATE_HINT) {
     const firstMessage = messages[0];
-    const question = firstMessage.parts
-      ?.filter((part: any) => part.type === "text")
-      .map((part: any) => part.text)
-      .join(" ");
+    const questionText = extractTextFromMessage(firstMessage);
 
     const nextHintResult = await generateText({
       model: google("gemini-3-flash-preview"),
-      prompt: `次の問題と正解に対して、既存のヒントよりも踏み込んだ新しいヒントを生成してください。
-      
-問題: ${question}
-正解: ${answer}
-既存のヒント:
-${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}
-
-より具体的で、正解に近づける新しいヒントを1つ生成してください。`,
+      prompt: `あなたはパーソナルコーチとして次の問題と正解に対して、より具体的で、正解に近づける新しいヒントを1つ生成してください。\n\n問題: ${questionText}\n正解: ${answer}\n 既存のヒント: ${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}`,
     });
 
     const newHint = nextHintResult.text;
@@ -72,48 +105,35 @@ ${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}
     });
   }
 
-  // デフォルト: ユーザーの任意質問に応答
-  // 履歴が参照されているか確認（メッセージが2つ以上あるか）
-  const hasHistory = messages.length > 1;
-  if (hasHistory && hints && answer) {
-    // コンテキスト情報を作成
-    const contextInfo = `
-【問題の正解】
-${answer}
-
-【これまでに提供されたヒント】
-${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}`;
-
-    const conversationResult = await generateText({
-      model: google("gemini-3-flash-preview"),
-      system: `今までの会話の流れを汲んで、ユーザーの質問に応答してください。
-問題の正解とヒントの情報を参考にしながら、ユーザーが理解を深められるようサポートしてください。
-
-${contextInfo}`,
-      messages: messages,
-      providerOptions: {
-        google: {
-          thinkingConfig: {
-            includeThoughts: true,
-            thinkingLevel: "high",
-          },
-        } satisfies GoogleGenerativeAIProviderOptions,
-      },
-    });
-
+  // 正解表示リクエスト
+  if (lastMessageText === COMMAND_SHOW_ANSWER) {
     return Response.json({
-      message: conversationResult.text,
+      message: answer,
       answer,
       hints,
     });
   }
 
-  // 履歴がない状態でデフォルト処理に到達 = リクエストが不正
-  return Response.json(
-    {
-      error:
-        "Bad Request: Invalid request. Please use 'initialRequest' for the first message or ensure conversation history, answer and hints exist.",
+  // 通常の会話: ユーザーの質問に応答
+  const contextInfo = `問題: ${answer}\n今まで提示したヒント: ${hints.map((h: string, i: number) => `${i + 1}. ${h}`).join("\n")}`;
+
+  const conversationResult = await generateText({
+    model: google("gemini-3-flash-preview"),
+    system: `あなたはパーソナルコーチとして今までの会話の流れを汲んで、ユーザーの質問に応答してください。\n問題の正解とヒントの情報を参考にしながら、ユーザーが理解を深められるようサポートしてください。\n${contextInfo}\nそれに対する回答: `,
+    messages: messages,
+    providerOptions: {
+      google: {
+        thinkingConfig: {
+          includeThoughts: true,
+          thinkingLevel: "high",
+        },
+      } satisfies GoogleGenerativeAIProviderOptions,
     },
-    { status: 400 },
-  );
+  });
+
+  return Response.json({
+    message: conversationResult.text,
+    answer,
+    hints,
+  });
 }
