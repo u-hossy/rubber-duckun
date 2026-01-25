@@ -37,7 +37,11 @@ import {
 } from "lucide-react";
 import type { FC } from "react";
 
-export const Thread: FC = () => {
+type ThreadProps = {
+  hasAnswerAndHints?: boolean;
+};
+
+export const Thread: FC<ThreadProps> = ({ hasAnswerAndHints = false }) => {
   return (
     <ThreadPrimitive.Root
       className="aui-root aui-thread-root @container flex h-full flex-col bg-background"
@@ -63,6 +67,7 @@ export const Thread: FC = () => {
 
         <ThreadPrimitive.ViewportFooter className="aui-thread-viewport-footer sticky bottom-0 mx-auto mt-auto flex w-full max-w-(--thread-max-width) flex-col gap-4 overflow-visible rounded-t-3xl bg-background pb-4 md:pb-6">
           <ThreadScrollToBottom />
+          {hasAnswerAndHints && <ThreadCommandButtons />}
           <Composer />
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
@@ -115,6 +120,19 @@ const SUGGESTIONS = [
   },
 ] as const;
 
+const COMMAND_BUTTONS = [
+  {
+    title: "次のヒントを生成",
+    label: "より踏み込んだヒントを生成します",
+    prompt: "次のヒントを生成",
+  },
+  {
+    title: "正解を表示",
+    label: "AIが生成した正解を表示します",
+    prompt: "正解を表示",
+  },
+] as const;
+
 const ThreadSuggestions: FC = () => {
   return (
     <div className="aui-thread-welcome-suggestions grid w-full @md:grid-cols-2 gap-2 pb-4">
@@ -135,6 +153,35 @@ const ThreadSuggestions: FC = () => {
               </span>
               <span className="aui-thread-welcome-suggestion-text-2 text-muted-foreground">
                 {suggestion.label}
+              </span>
+            </Button>
+          </ThreadPrimitive.Suggestion>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const ThreadCommandButtons: FC = () => {
+  return (
+    <div className="aui-thread-command-buttons grid w-full @md:grid-cols-2 gap-2 pb-2">
+      {COMMAND_BUTTONS.map((command, index) => (
+        <div
+          key={command.prompt}
+          className="aui-thread-command-button-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200"
+          style={{ animationDelay: `${100 + index * 50}ms` }}
+        >
+          <ThreadPrimitive.Suggestion prompt={command.prompt} send asChild>
+            <Button
+              variant="ghost"
+              className="aui-thread-command-button h-auto w-full @md:flex-col flex-wrap items-start justify-start gap-1 rounded-2xl border px-4 py-3 text-left text-sm transition-colors hover:bg-muted"
+              aria-label={command.prompt}
+            >
+              <span className="aui-thread-command-button-text-1 font-medium">
+                {command.title}
+              </span>
+              <span className="aui-thread-command-button-text-2 text-muted-foreground">
+                {command.label}
               </span>
             </Button>
           </ThreadPrimitive.Suggestion>

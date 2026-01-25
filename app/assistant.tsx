@@ -17,12 +17,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 export const Assistant = () => {
   // answer、hintsを管理（useRefでレンダリングを回避）
   const answerRef = useRef<string | undefined>(undefined);
   const hintsRef = useRef<string[] | undefined>(undefined);
+  // ボタン表示制御用のstate
+  const [hasAnswerAndHints, setHasAnswerAndHints] = useState(false);
 
   const adapter: ChatModelAdapter = {
     async run({ messages, abortSignal }) {
@@ -50,6 +52,10 @@ export const Assistant = () => {
       }
       if (data.hints) {
         hintsRef.current = data.hints;
+      }
+      // answer と hints が両方存在する場合、ボタンを表示
+      if (data.answer && data.hints) {
+        setHasAnswerAndHints(true);
       }
 
       // messageをテキストコンテンツとして返す
@@ -94,7 +100,7 @@ export const Assistant = () => {
               </Breadcrumb>
             </header>
             <div className="flex-1 overflow-hidden">
-              <Thread />
+              <Thread hasAnswerAndHints={hasAnswerAndHints} />
             </div>
           </SidebarInset>
         </div>
