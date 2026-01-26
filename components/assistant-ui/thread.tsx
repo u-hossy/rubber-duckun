@@ -109,14 +109,14 @@ const ThreadWelcome: FC = () => {
 
 const SUGGESTIONS = [
   {
-    title: "What's the weather",
-    label: "in San Francisco?",
-    prompt: "What's the weather in San Francisco?",
+    title: "三角関数の極限を取るとどうなる？",
+    label: "それぞれ3つの関数ごとに教えて下さい。",
+    prompt: "三角関数の極限を取るとどうなる？それぞれ3つの関数ごとに教えて下さい。",
   },
   {
-    title: "Explain React hooks",
-    label: "like useState and useEffect",
-    prompt: "Explain React hooks like useState and useEffect",
+    title: "イギリスとアメリカでは",
+    label: "どちらの時間が先に進んでいますか？",
+    prompt: "イギリスとアメリカではどちらの時間が先に進んでいますか？",
   },
 ] as const;
 
