@@ -1,25 +1,18 @@
-This is the [assistant-ui](https://github.com/Yonom/assistant-ui) starter project.
+# Rubber-Duckun
 
-## Getting Started
+向こうからヒントを出してくれるラバーダック
 
-First, add your OpenAI API key to `.env.local` file:
+## 開発環境構築
+
+`.env.local` にGemini APIキーを入力します
 
 ```
-OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+GOOGLE_GENERATIVE_AI_API_KEY=
 ```
 
-Then, run the development server:
+以下のコマンドを実行すると [http://localhost:21151](http://localhost:21151) で開発サーバーが立ち上がります。
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
